@@ -1,8 +1,23 @@
+const crypto = require('crypto');
 const express = require('express');
 const { Pool } = require('pg');
 
 const app = express();
 const pool = new Pool(); // lee las variables PG* del .env
+
+// API KEY: toda petición debe traer la cabecera "x-api-key" con una clave activa
+app.use(async (req, res, next) => {
+  const key = req.get('x-api-key') ?? '';
+  const hash = crypto.createHash('sha256').update(key).digest('hex');
+  const { rows } = await pool.query(
+    'SELECT cliente FROM api_keys WHERE hash = $1 AND activa',
+    [hash]
+  );
+  if (!rows[0]) return res.status(401).json({ error: 'API key inválida o ausente' });
+  req.cliente = rows[0].cliente; // quién hace la petición
+  next();
+});
+
 app.use(express.json());
 
 // CREATE

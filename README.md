@@ -17,13 +17,20 @@ npm install
 
 ## Base de datos
 
-Crea una base de datos y, dentro de ella, la tabla `usuarios`:
+Crea una base de datos y, dentro de ella, las tablas `usuarios` y `api_keys`:
 
 ```sql
 CREATE TABLE usuarios (
   id     SERIAL PRIMARY KEY,
   nombre TEXT NOT NULL,
   email  TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE api_keys (
+  id      SERIAL PRIMARY KEY,
+  cliente TEXT NOT NULL,
+  hash    TEXT NOT NULL UNIQUE,
+  activa  BOOLEAN NOT NULL DEFAULT true
 );
 ```
 
@@ -49,6 +56,28 @@ node --env-file=.env index.js
 
 El servidor queda en `http://localhost:3000`.
 
+## Autenticación
+
+Cada cliente usa su propia API key. Para crear una:
+
+```bash
+node --env-file=.env crear-key.js Ana
+```
+
+La clave se muestra una sola vez: en la base de datos solo se guarda su hash.
+
+Todas las peticiones deben incluirla en esta cabecera; si falta, no existe o está anulada, la API responde `401`:
+
+```
+x-api-key: tu_api_key
+```
+
+Para anular las claves de un cliente:
+
+```sql
+UPDATE api_keys SET activa = false WHERE cliente = 'Ana';
+```
+
 ## Endpoints
 
 | Método | Ruta            | Descripción                  | Respuesta correcta |
@@ -73,6 +102,7 @@ El servidor queda en `http://localhost:3000`.
 | Código | Cuándo                              |
 |--------|-------------------------------------|
 | 400    | Falta `nombre` o `email`, o el id no es un número |
+| 401    | Falta la API key, no es válida o está anulada |
 | 404    | El usuario no existe                |
 | 409    | El email ya está registrado         |
 | 500    | Error interno                       |
@@ -80,9 +110,13 @@ El servidor queda en `http://localhost:3000`.
 ## Ejemplo (PowerShell)
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:3000/usuarios -ContentType 'application/json' -Body '{"nombre":"Ana","email":"ana@example.com"}'
+$headers = @{ 'x-api-key' = 'tu_api_key' }
 ```
 
 ```powershell
-Invoke-RestMethod http://localhost:3000/usuarios
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/usuarios -Headers $headers -ContentType 'application/json' -Body '{"nombre":"Ana","email":"ana@example.com"}'
+```
+
+```powershell
+Invoke-RestMethod http://localhost:3000/usuarios -Headers $headers
 ```
